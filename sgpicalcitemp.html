@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TCET SGPA Calculator</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+<style>
+/* ══ TOKENS ══ */
+:root,[data-theme="dark"]{
+  --bg:#06060e;--surface:#0b0b18;--border:rgba(120,80,240,0.09);--border-hi:rgba(139,92,246,0.36);
+  --violet:#7c3aed;--violet-hi:#a78bfa;--lavender:#c4b5fd;--indigo:#6366f1;
+  --emerald:#34d399;--rose:#f43f5e;--amber:#fbbf24;
+  --text-1:#eeeeff;--text-2:#9898b8;--text-3:#42405e;
+  --card-bg:rgba(11,11,24,0.85);--card-bg2:rgba(7,7,18,0.92);
+  --input-bg:rgba(5,5,14,0.72);--nav-bg:rgba(6,6,14,0.82);
+  --topo-filter:invert(1) sepia(1) hue-rotate(225deg) saturate(280%) contrast(1.3) brightness(0.55);
+  --orb-opacity:0.07;--r:0.6rem;--r2:1rem;--rpill:999px;
+}
+[data-theme="light"]{
+  --bg:#eeedf8;--border:rgba(100,80,180,0.13);--border-hi:rgba(100,80,180,0.36);
+  --violet:#6d28d9;--violet-hi:#7c3aed;--lavender:#5b21b6;--indigo:#4338ca;
+  --emerald:#059669;--rose:#e11d48;--amber:#d97706;
+  --text-1:#12102a;--text-2:#3a3260;--text-3:#7570a0;
+  --card-bg:rgba(232,230,250,0.90);--card-bg2:rgba(222,220,245,0.95);
+  --input-bg:rgba(215,212,245,0.80);--nav-bg:rgba(230,228,248,0.88);
+  --topo-filter:invert(0) saturate(0%) contrast(1.1) brightness(0.35);
+  --orb-opacity:0.05;
+}
+
+/* ══ BASE ══ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text-1);min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased;transition:background .4s,color .4s}
+h1,h2,h3,h4,h5,h6{font-family:'Outfit',sans-serif}
+::-webkit-scrollbar{width:3px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--violet);border-radius:99px}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+input[type=number]{-moz-appearance:textfield}
+
+/* ══ BACKGROUND ══ */
+.ambient{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.ambient-orb{position:absolute;border-radius:50%;filter:blur(110px);opacity:var(--orb-opacity)}
+.orb-1{width:480px;height:480px;background:var(--violet);top:-100px;left:-80px;animation:orbF1 22s ease-in-out infinite alternate}
+.orb-2{width:360px;height:360px;background:var(--indigo);top:38%;right:-120px;animation:orbF2 18s ease-in-out infinite alternate}
+.orb-3{width:300px;height:300px;background:#1e1b4b;bottom:-50px;left:34%;animation:orbF3 25s ease-in-out infinite alternate}
+@keyframes orbF1{from{transform:translate(0,0) scale(1)}to{transform:translate(45px,65px) scale(1.1)}}
+@keyframes orbF2{from{transform:translate(0,0) scale(1)}to{transform:translate(-35px,50px) scale(1.12)}}
+@keyframes orbF3{from{transform:translate(0,0) scale(1)}to{transform:translate(20px,-40px) scale(1.07)}}
+
+/* Topo — fades OUT toward bottom, top half fully visible */
+.topo{
+  position:fixed;inset:0;z-index:1;pointer-events:none;
+  background-image:url('topo.jpg');background-size:cover;background-position:center top;
+  filter:var(--topo-filter);
+  opacity:1;
+  /* Fade from full opacity top → invisible at 55% of height */
+  -webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,0.18) 0%,rgba(0,0,0,0.18) 35%,transparent 65%);
+  mask-image:linear-gradient(to bottom,rgba(0,0,0,0.18) 0%,rgba(0,0,0,0.18) 35%,transparent 65%);
+  transition:filter .4s;
+}
+[data-theme="light"] .topo{
+  -webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,0.22) 0%,rgba(0,0,0,0.22) 38%,transparent 68%);
+  mask-image:linear-gradient(to bottom,rgba(0,0,0,0.22) 0%,rgba(0,0,0,0.22) 38%,transparent 68%);
+}
+
+.grain{position:fixed;inset:0;z-index:2;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");opacity:0.02}
+
+/* ══ GLASS CARD ══ */
+.glass{background:linear-gradient(145deg,var(--card-bg) 0%,var(--card-bg2) 100%);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid var(--border);border-radius:var(--r);transition:border-color .3s,box-shadow .3s,transform .3s}
+.glass:hover{border-color:rgba(139,92,246,0.20)}
+.glass-hi{border-color:rgba(139,92,246,0.26);box-shadow:0 0 30px rgba(124,58,237,0.08),inset 0 1px 0 rgba(255,255,255,0.04)}
+
+/* ══ NAV ══ */
+.nav{position:fixed;top:0;left:0;right:0;z-index:200;display:flex;align-items:center;justify-content:space-between;padding:.8rem 2rem;background:var(--nav-bg);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border-bottom:1px solid var(--border);transition:background .4s;animation:navSlide .6s cubic-bezier(.22,1,.36,1) both}
+@keyframes navSlide{from{transform:translateY(-100%);opacity:0}to{transform:none;opacity:1}}
+.nav-logo{font-family:'Outfit',sans-serif;font-weight:800;font-size:.98rem;color:var(--text-1);display:flex;align-items:center;gap:.5rem;cursor:pointer;letter-spacing:-.01em}
+.nav-logo-dot{width:7px;height:7px;border-radius:50%;background:var(--violet-hi);box-shadow:0 0 10px var(--violet);animation:dotPulse 2.5s ease-in-out infinite}
+@keyframes dotPulse{0%,100%{box-shadow:0 0 5px var(--violet)}50%{box-shadow:0 0 16px var(--violet-hi)}}
+.nav-right{display:flex;align-items:center;gap:1.5rem}
+.nav-links-group{display:flex;align-items:center;gap:1.5rem}
+.nav-link{font-size:.76rem;font-weight:500;color:var(--text-2);text-decoration:none;letter-spacing:.03em;cursor:pointer;transition:color .2s;position:relative}
+.nav-link::after{content:'';position:absolute;bottom:-2px;left:0;width:0;height:1px;background:var(--lavender);transition:width .25s}
+.nav-link:hover{color:var(--lavender)}
+.nav-link:hover::after{width:100%}
+.theme-toggle{width:36px;height:20px;border-radius:10px;background:rgba(124,58,237,0.15);border:1px solid var(--border-hi);cursor:pointer;position:relative;transition:background .3s;flex-shrink:0}
+.theme-toggle::after{content:'';position:absolute;top:3px;left:3px;width:12px;height:12px;border-radius:50%;background:var(--violet-hi);transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
+[data-theme="light"] .theme-toggle::after{transform:translateX(16px)}
+.nav-btn{padding:.38rem .95rem;border-radius:var(--rpill);border:1px solid var(--border-hi);background:rgba(124,58,237,0.07);color:var(--lavender);font-size:.74rem;font-weight:600;cursor:pointer;transition:all .2s;font-family:'DM Sans',sans-serif}
+.nav-btn:hover{background:rgba(124,58,237,0.18)}
+
+/* ══ HERO ══ */
+.hero{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;text-align:center;padding:8.5rem 1.5rem 5rem}
+.hero-eyebrow{display:inline-flex;align-items:center;gap:.4rem;padding:.28rem .85rem;border-radius:var(--rpill);border:1px solid rgba(167,139,250,0.20);background:rgba(124,58,237,0.06);font-size:.68rem;font-weight:600;letter-spacing:.1em;color:var(--lavender);text-transform:uppercase;margin-bottom:1.6rem;animation:fadeUp .7s .1s cubic-bezier(.22,1,.36,1) both}
+.hero-eyebrow-dot{width:5px;height:5px;border-radius:50%;background:var(--emerald);animation:dotPulse 2s ease-in-out infinite}
+.hero-title{font-family:'Outfit',sans-serif;font-weight:800;font-size:clamp(2.2rem,5.5vw,4.8rem);line-height:1.1;letter-spacing:-.03em;color:var(--text-1);margin-bottom:1.2rem;max-width:680px;width:100%;animation:fadeUp .7s .2s cubic-bezier(.22,1,.36,1) both}
+.gradient-text{background:linear-gradient(135deg,#a78bfa 0%,#818cf8 40%,#c4b5fd 70%,#a78bfa 100%);background-size:300% 300%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:gradShift 3.5s ease-in-out infinite alternate}
+@keyframes gradShift{0%{background-position:0% 50%}100%{background-position:100% 50%}}
+.hero-sub{font-size:.94rem;color:var(--text-2);max-width:32rem;line-height:1.72;margin-bottom:2.75rem;font-weight:300;animation:fadeUp .7s .3s cubic-bezier(.22,1,.36,1) both}
+.hero-actions{display:flex;gap:.8rem;flex-wrap:wrap;justify-content:center;margin-bottom:3.75rem;animation:fadeUp .7s .4s cubic-bezier(.22,1,.36,1) both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
+
+/* Buttons */
+.btn-primary{padding:.75rem 1.85rem;border-radius:var(--rpill);background:linear-gradient(135deg,var(--violet) 0%,#4f46e5 100%);color:#fff;font-weight:700;font-size:.85rem;border:none;cursor:pointer;font-family:'DM Sans',sans-serif;box-shadow:0 0 20px rgba(124,58,237,0.30),0 4px 14px rgba(0,0,0,0.30);transition:transform .2s,box-shadow .2s;display:inline-flex;align-items:center;gap:.4rem}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 0 35px rgba(124,58,237,0.50),0 8px 22px rgba(0,0,0,0.38)}
+.btn-ghost{padding:.75rem 1.85rem;border-radius:var(--rpill);border:1px solid var(--border-hi);background:transparent;color:var(--lavender);font-weight:600;font-size:.85rem;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .2s;display:inline-flex;align-items:center;gap:.4rem}
+.btn-ghost:hover{background:rgba(124,58,237,0.09);transform:translateY(-2px)}
+
+/* Cycle cards — narrower, more vertical */
+.cycle-grid{display:grid;grid-template-columns:repeat(2,minmax(0,240px));gap:1rem;animation:fadeUp .7s .5s cubic-bezier(.22,1,.36,1) both}
+@media(max-width:520px){.cycle-grid{grid-template-columns:1fr}}
+.cycle-card{padding:1.5rem 1.35rem;border-radius:var(--r);cursor:pointer;border:1px solid var(--border);background:linear-gradient(160deg,var(--card-bg) 0%,var(--card-bg2) 100%);transition:all .3s cubic-bezier(.22,1,.36,1);text-align:left;position:relative;overflow:hidden;backdrop-filter:blur(14px)}
+.cycle-card::before{content:'';position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at 30% 20%,rgba(124,58,237,0.12) 0%,transparent 70%);transition:opacity .35s}
+.cycle-card:hover::before{opacity:1}
+.cycle-card:hover{border-color:var(--border-hi);transform:translateY(-4px) scale(1.01);box-shadow:0 18px 45px rgba(124,58,237,0.14)}
+.cycle-badge{display:inline-block;padding:.2rem .6rem;border-radius:var(--rpill);font-size:.64rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:.8rem}
+.badge-phy{background:rgba(99,102,241,0.11);color:#818cf8;border:1px solid rgba(99,102,241,0.26)}
+.badge-chem{background:rgba(167,139,250,0.11);color:var(--lavender);border:1px solid rgba(167,139,250,0.26)}
+.cycle-title{font-family:'Outfit',sans-serif;font-size:1.05rem;font-weight:700;color:var(--text-1);margin-bottom:.35rem}
+.cycle-desc{font-size:.72rem;color:var(--text-3);line-height:1.6;margin-bottom:1rem}
+.cycle-btn{display:inline-flex;align-items:center;gap:.35rem;padding:.4rem .9rem;border-radius:var(--rpill);font-size:.7rem;font-weight:700;letter-spacing:.02em;border:none;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .2s}
+.cycle-btn-phy{background:rgba(99,102,241,0.14);color:#818cf8;border:1px solid rgba(99,102,241,0.28)}
+.cycle-btn-phy:hover{background:rgba(99,102,241,0.26)}
+.cycle-btn-chem{background:rgba(167,139,250,0.12);color:var(--lavender);border:1px solid rgba(167,139,250,0.26)}
+.cycle-btn-chem:hover{background:rgba(167,139,250,0.24)}
+
+/* ══ CALCULATOR ══ */
+.calc-section{position:relative;z-index:3;padding:0 1.25rem 4rem;max-width:960px;margin:0 auto;display:none}
+.calc-section.open{display:block}
+.calc-header{display:flex;align-items:center;justify-content:space-between;padding:1.35rem 1.6rem;border-bottom:1px solid var(--border);flex-wrap:wrap;gap:.8rem}
+.calc-title{font-family:'Outfit',sans-serif;font-size:1.3rem;font-weight:800;color:var(--text-1)}
+.calc-subtitle{font-size:.73rem;color:var(--text-3);margin-top:.18rem}
+.calc-close{padding:.38rem 1rem;border-radius:var(--rpill);border:1px solid var(--border);background:rgba(255,255,255,0.03);color:var(--text-2);font-size:.73rem;font-weight:600;cursor:pointer;transition:all .2s;font-family:'DM Sans',sans-serif}
+.calc-close:hover{border-color:var(--border-hi);color:var(--lavender)}
+.subject-row{padding:1.1rem 1.6rem;border-bottom:1px solid rgba(139,92,246,0.05);transition:background .2s}
+.subject-row:hover{background:rgba(124,58,237,0.02)}
+.subject-row:last-child{border-bottom:none}
+.subject-meta{margin-bottom:.8rem}
+.subject-name{font-family:'Outfit',sans-serif;font-weight:700;font-size:.88rem;color:var(--text-1)}
+.subject-code{font-size:.67rem;color:var(--text-3);margin-top:.1rem}
+.subject-credits{display:flex;gap:.35rem;margin-top:.4rem;flex-wrap:wrap}
+.credit-pill{padding:.16rem .5rem;border-radius:var(--rpill);font-size:.62rem;font-weight:700;letter-spacing:.03em}
+.pill-th{background:rgba(99,102,241,0.09);color:#818cf8;border:1px solid rgba(99,102,241,0.16)}
+.pill-pr{background:rgba(167,139,250,0.09);color:var(--lavender);border:1px solid rgba(167,139,250,0.16)}
+.pill-nc{background:rgba(100,100,120,0.07);color:var(--text-3);border:1px solid rgba(100,100,120,0.12)}
+.inputs-grid{display:flex;flex-wrap:wrap;gap:.6rem}
+.input-group{display:flex;flex-direction:column;gap:.28rem;flex:1;min-width:82px}
+.input-label{font-size:.6rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text-3)}
+.input-label.highlight{color:var(--violet-hi)}
+.mark-input{width:100%;padding:.5rem .65rem;border-radius:.45rem;border:1px solid rgba(139,92,246,0.12);background:var(--input-bg);color:var(--text-1);font-size:.84rem;font-weight:500;font-family:'DM Sans',sans-serif;text-align:center;outline:none;transition:border-color .2s,box-shadow .2s,background .2s}
+.mark-input:hover{border-color:rgba(139,92,246,0.25)}
+.mark-input:focus{border-color:var(--violet-hi);background:rgba(124,58,237,0.05);box-shadow:0 0 0 2px rgba(124,58,237,0.09)}
+.mark-input.ise-special{border-color:rgba(99,102,241,0.16);background:rgba(99,102,241,0.03)}
+.mark-input.ise-special:focus{border-color:#818cf8;box-shadow:0 0 0 2px rgba(99,102,241,0.09)}
+.mark-input::placeholder{color:var(--text-3)}
+.theory-block{display:flex;flex-wrap:wrap;gap:.6rem;flex:2;min-width:240px;align-items:flex-end;padding:.7rem .85rem;border-radius:.6rem;border:1px dashed rgba(99,102,241,0.12);background:rgba(99,102,241,0.02)}
+.practical-block{display:flex;flex-wrap:wrap;gap:.6rem;flex:1;min-width:140px;align-items:flex-end;padding:.7rem .85rem;border-radius:.6rem;border:1px dashed rgba(167,139,250,0.12);background:rgba(167,139,250,0.02)}
+.section-label{font-size:.56rem;font-weight:800;text-transform:uppercase;letter-spacing:.12em;width:100%}
+.section-label-th{color:rgba(99,102,241,0.50)}
+.section-label-pr{color:rgba(167,139,250,0.50)}
+.calc-footer{padding:1.1rem 1.6rem;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:.8rem;flex-wrap:wrap;align-items:center}
+.calc-hint{font-size:.7rem;color:var(--text-3);flex:1}
+.calc-hint kbd{background:rgba(255,255,255,0.05);border:1px solid var(--border);border-radius:3px;padding:.06rem .38rem;font-size:.62rem;color:var(--text-2)}
+
+/* ══ RESULTS ══ */
+.results-section{position:relative;z-index:3;padding:0 1.25rem 6rem;max-width:960px;margin:0 auto;display:none}
+.results-section.open{display:block}
+.sgpa-hero{display:grid;grid-template-columns:1fr 1fr;gap:1.1rem;margin-bottom:1.1rem}
+@media(max-width:680px){.sgpa-hero{grid-template-columns:1fr}}
+.sgpa-main{padding:2rem;border-radius:var(--r2);background:linear-gradient(145deg,rgba(124,58,237,0.13) 0%,var(--card-bg2) 60%);border:1px solid rgba(124,58,237,0.24);box-shadow:0 0 50px rgba(124,58,237,0.07);position:relative;overflow:hidden}
+.sgpa-main::before{content:'';position:absolute;top:-60px;right:-60px;width:200px;height:200px;background:radial-gradient(circle,rgba(124,58,237,0.18) 0%,transparent 70%);border-radius:50%}
+.sgpa-label{font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--violet-hi);margin-bottom:.35rem;display:flex;align-items:center;gap:.32rem}
+.sgpa-pulse{width:5px;height:5px;border-radius:50%;background:var(--emerald);animation:dotPulse 2s ease-in-out infinite}
+.sgpa-number{font-family:'Outfit',sans-serif;font-size:clamp(3.4rem,8.5vw,6rem);font-weight:800;color:var(--text-1);line-height:1;letter-spacing:-.04em}
+.sgpa-remark{margin-top:.8rem}
+.ranges-col{display:flex;flex-direction:column;gap:.85rem}
+.range-card{padding:1.2rem;border-radius:var(--r);border:1px solid var(--border);background:var(--card-bg);flex:1}
+.range-card-label{font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--text-3);margin-bottom:.28rem}
+.range-card-value{font-family:'Outfit',sans-serif;font-size:2rem;font-weight:800;color:var(--text-1)}
+.range-card-tag{margin-top:.35rem;display:inline-block;padding:.16rem .5rem;border-radius:var(--rpill);font-size:.62rem;font-weight:600}
+.tag-strict{background:rgba(244,63,94,0.09);color:#fb7185;border:1px solid rgba(244,63,94,0.16)}
+.tag-lenient{background:rgba(52,211,153,0.09);color:var(--emerald);border:1px solid rgba(52,211,153,0.16)}
+.stats-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:.85rem;margin-bottom:1.1rem}
+@media(max-width:680px){.stats-strip{grid-template-columns:repeat(2,1fr)}}
+.stat-card{padding:1rem 1.15rem;border-radius:var(--r);border:1px solid var(--border);background:var(--card-bg)}
+.stat-card-label{font-size:.6rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text-3);margin-bottom:.32rem}
+.stat-card-value{font-family:'Outfit',sans-serif;font-size:1.35rem;font-weight:800;color:var(--text-1)}
+.stat-card-sub{font-size:.64rem;color:var(--text-3);margin-top:.16rem}
+.cgpa-section{padding:1.6rem;border-radius:var(--r2);border:1px solid rgba(167,139,250,0.16);background:linear-gradient(145deg,rgba(167,139,250,0.04) 0%,var(--card-bg) 100%);margin-bottom:1.1rem}
+.cgpa-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1.2rem;align-items:center}
+.cgpa-input-wrap{display:flex;flex-direction:column;gap:.32rem}
+.cgpa-label{font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text-3)}
+.cgpa-input{padding:.65rem .85rem;border-radius:.5rem;border:1px solid rgba(167,139,250,0.16);background:var(--input-bg);color:var(--text-1);font-size:1rem;font-weight:600;font-family:'Outfit',sans-serif;outline:none;transition:all .2s}
+.cgpa-input:focus{border-color:var(--lavender);box-shadow:0 0 0 2px rgba(196,181,253,0.09)}
+.cgpa-result{text-align:center}
+.cgpa-result-label{font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text-3);margin-bottom:.32rem}
+.cgpa-result-value{font-family:'Outfit',sans-serif;font-size:2.4rem;font-weight:800}
+.cgpa-pct{font-size:.76rem;color:var(--text-2);margin-top:.22rem}
+.charts-section{display:grid;grid-template-columns:1fr 1fr;gap:1.1rem;margin-bottom:1.1rem}
+@media(max-width:760px){.charts-section{grid-template-columns:1fr}}
+.chart-card{padding:1.35rem;border-radius:var(--r);border:1px solid var(--border);background:var(--card-bg)}
+.chart-card-title{font-family:'Outfit',sans-serif;font-size:.92rem;font-weight:700;color:var(--text-1);margin-bottom:.18rem}
+.chart-card-sub{font-size:.7rem;color:var(--text-3);margin-bottom:1rem}
+.chart-wrap{position:relative;height:240px}
+.chart-wrap-pie{position:relative;height:200px}
+.analysis-card{padding:1.6rem;border-radius:var(--r2);border:1px solid var(--border);background:var(--card-bg);margin-bottom:1.1rem}
+.analysis-table{width:100%;border-collapse:collapse;margin-top:.8rem}
+.analysis-table th{padding:.5rem .65rem;text-align:left;font-size:.6rem;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--text-3);border-bottom:1px solid var(--border)}
+.analysis-table td{padding:.75rem .65rem;font-size:.78rem;color:var(--text-2);border-bottom:1px solid rgba(139,92,246,0.04);vertical-align:middle}
+.analysis-table tr:hover td{background:rgba(124,58,237,0.02)}
+.analysis-table tr:last-child td{border-bottom:none}
+.subject-name-cell{font-weight:600;color:var(--text-1)!important;font-size:.8rem!important}
+.grade-badge{display:inline-flex;align-items:center;justify-content:center;width:1.8rem;height:1.8rem;border-radius:.35rem;font-family:'Outfit',sans-serif;font-weight:800;font-size:.78rem}
+.g-O{background:rgba(52,211,153,0.12);color:#34d399;border:1px solid rgba(52,211,153,0.20)}
+.g-A{background:rgba(99,102,241,0.12);color:#818cf8;border:1px solid rgba(99,102,241,0.20)}
+.g-B{background:rgba(167,139,250,0.12);color:var(--lavender);border:1px solid rgba(167,139,250,0.20)}
+.g-C{background:rgba(251,191,36,0.09);color:#fbbf24;border:1px solid rgba(251,191,36,0.16)}
+.g-D{background:rgba(251,146,60,0.09);color:#fb923c;border:1px solid rgba(251,146,60,0.16)}
+.g-E{background:rgba(248,113,113,0.09);color:#f87171;border:1px solid rgba(248,113,113,0.16)}
+.g-P{background:rgba(244,63,94,0.07);color:#fb7185;border:1px solid rgba(244,63,94,0.13)}
+.g-F{background:rgba(100,100,100,0.07);color:#6b7280;border:1px solid rgba(100,100,100,0.13)}
+.pbar{height:3px;border-radius:99px;background:rgba(255,255,255,0.05);overflow:hidden}
+.pbar-fill{height:100%;border-radius:99px;transition:width 1.1s cubic-bezier(.22,1,.36,1)}
+.pb-O{background:linear-gradient(90deg,#34d399,#6ee7b7)}
+.pb-A{background:linear-gradient(90deg,#6366f1,#818cf8)}
+.pb-B{background:linear-gradient(90deg,#7c3aed,#a78bfa)}
+.pb-C{background:linear-gradient(90deg,#d97706,#fbbf24)}
+.pb-D{background:linear-gradient(90deg,#ea580c,#fb923c)}
+.pb-E,.pb-P{background:linear-gradient(90deg,#e11d48,#f43f5e)}
+.pb-F{background:#374151}
+.remarks-box{padding:1.15rem;border-radius:.55rem;border:1px solid var(--border);background:rgba(6,6,15,0.25);font-size:.81rem;line-height:1.75;color:var(--text-2)}
+.remark-badge{display:inline-flex;align-items:center;gap:.32rem;padding:.22rem .8rem;border-radius:var(--rpill);font-size:.7rem;font-weight:700;letter-spacing:.04em}
+
+/* ══ SECTION SHARED ══ */
+.section-eyebrow{font-size:.63rem;font-weight:800;text-transform:uppercase;letter-spacing:.12em;color:var(--violet-hi);margin-bottom:.6rem}
+.section-title{font-family:'Outfit',sans-serif;font-size:clamp(1.5rem,3.2vw,2.4rem);font-weight:800;color:var(--text-1);line-height:1.18;letter-spacing:-.02em}
+.section-sub{font-size:.84rem;color:var(--text-2);max-width:34rem;line-height:1.72;margin-top:.6rem}
+.section-divider{border:none;border-top:1px solid var(--border);margin:0 1.25rem}
+
+/* ══ HOW IT WORKS — LEFT aligned on desktop ══ */
+.hiw-section{position:relative;z-index:3;padding:5rem 1.5rem;max-width:1060px;margin:0 auto;display:flex;flex-direction:column;align-items:flex-start}
+.hiw-header{max-width:500px;text-align:left;margin-bottom:2.6rem}
+.hiw-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;width:100%}
+.hiw-card{padding:1.6rem;border-radius:var(--r);transition:transform .3s,box-shadow .3s;cursor:default}
+.hiw-card:hover{transform:translateY(-6px);box-shadow:0 20px 50px rgba(124,58,237,0.12)}
+.hiw-num{font-family:'Outfit',sans-serif;font-size:2.8rem;font-weight:800;background:linear-gradient(135deg,rgba(167,139,250,0.20) 0%,rgba(124,58,237,0.06) 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;line-height:1;margin-bottom:.8rem}
+.hiw-title{font-family:'Outfit',sans-serif;font-size:1rem;font-weight:700;color:var(--text-1);margin-bottom:.5rem}
+.hiw-desc{font-size:.78rem;color:var(--text-2);line-height:1.7}
+
+/* ══ GRADING MATRIX — RIGHT aligned on desktop ══ */
+.matrix-section{position:relative;z-index:3;padding:0 1.5rem 5rem;max-width:1060px;margin:0 auto;display:flex;flex-direction:column;align-items:flex-end}
+.matrix-header{max-width:460px;text-align:right;margin-bottom:2.4rem}
+.matrix-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:.85rem;width:100%}
+.matrix-card{padding:1.2rem;border-radius:var(--r);text-align:center;cursor:default;transition:transform .22s,box-shadow .22s}
+.matrix-card:hover{transform:translateY(-5px) scale(1.02);box-shadow:0 14px 36px rgba(0,0,0,0.25)}
+.matrix-grade{font-family:'Outfit',sans-serif;font-size:1.9rem;font-weight:800;color:var(--text-1)}
+.matrix-gp{font-size:.7rem;font-weight:700;margin:.22rem 0}
+.matrix-range{font-size:.6rem;color:var(--text-3);background:rgba(255,255,255,0.04);padding:.2rem .35rem;border-radius:.35rem}
+
+/* ══ TESTIMONIALS — centered ══ */
+.testimonials{position:relative;z-index:3;padding:0 1.5rem 5rem;max-width:1060px;margin:0 auto}
+.testimonials-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-top:2rem;align-items:start}
+.test-card{padding:1.6rem;border-radius:var(--r)}
+.test-stars{color:var(--violet-hi);font-size:.82rem;letter-spacing:.08em;margin-bottom:1rem}
+.test-body{font-size:.8rem;color:var(--text-2);line-height:1.75;margin-bottom:1.25rem;font-style:italic}
+.test-author{display:flex;align-items:center;gap:.6rem}
+.test-avatar{width:1.9rem;height:1.9rem;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.68rem;font-weight:800;font-family:'Outfit',sans-serif;border:1px solid var(--border-hi);flex-shrink:0}
+.test-name{font-weight:700;font-size:.8rem;color:var(--text-1)}
+.test-role{font-size:.67rem;color:var(--text-3)}
+
+/* ══ ABOUT — RIGHT aligned (alternates with HIW left) ══ */
+.about-section{position:relative;z-index:3;padding:0 1.5rem 5rem;max-width:1060px;margin:0 auto;display:flex;flex-direction:column;align-items:flex-end}
+.about-header{max-width:460px;text-align:right;margin-bottom:2rem}
+.about-card{padding:2.25rem;border-radius:var(--r2);display:flex;gap:2.25rem;align-items:center;flex-wrap:wrap;width:100%}
+.about-avatar{width:7.5rem;height:7.5rem;border-radius:50%;background:linear-gradient(135deg,var(--violet) 0%,#4f46e5 100%);display:flex;align-items:center;justify-content:center;font-family:'Outfit',sans-serif;font-size:1.7rem;font-weight:800;color:#fff;flex-shrink:0;border:2px solid rgba(124,58,237,0.35);box-shadow:0 0 40px rgba(124,58,237,0.22);transition:transform .35s}
+.about-avatar:hover{transform:scale(1.06) rotate(-4deg)}
+.about-role{font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--text-3);border:1px solid var(--border);padding:.2rem .65rem;border-radius:var(--rpill);display:inline-block;margin-bottom:.6rem}
+.about-name{font-family:'Outfit',sans-serif;font-size:2rem;font-weight:800;color:var(--text-1);margin-bottom:.18rem}
+.about-sub{font-size:.88rem;color:var(--violet-hi);margin-bottom:.8rem;font-weight:500}
+.about-bio{font-size:.82rem;color:var(--text-2);line-height:1.75;max-width:32rem;margin-bottom:1rem}
+.skills-row{display:flex;flex-wrap:wrap;gap:.4rem}
+.skill-tag{padding:.25rem .75rem;border-radius:var(--rpill);border:1px solid var(--border);background:rgba(255,255,255,0.02);font-size:.7rem;font-weight:600;color:var(--text-2);transition:all .2s;cursor:default}
+.skill-tag:hover{border-color:var(--border-hi);color:var(--lavender);background:rgba(124,58,237,0.06)}
+
+/* ══ FOOTER ══ */
+.footer{position:relative;z-index:3;padding:1.75rem 2rem;border-top:1px solid var(--border);background:rgba(6,6,14,0.65);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.8rem}
+.footer-logo{font-family:'Outfit',sans-serif;font-weight:800;color:var(--text-1);display:flex;align-items:center;gap:.42rem;font-size:.88rem}
+.footer-note{font-size:.7rem;color:var(--text-3)}
+
+/* ══ MODAL ══ */
+.modal-overlay{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.58);backdrop-filter:blur(10px);opacity:0;pointer-events:none;transition:opacity .3s}
+.modal-overlay.open{opacity:1;pointer-events:all}
+.modal-box{width:min(450px,90vw);border-radius:var(--r2);padding:2.1rem;border:1px solid var(--border-hi);background:linear-gradient(145deg,var(--card-bg) 0%,var(--card-bg2) 100%);transform:scale(0.94);transition:transform .3s cubic-bezier(.22,1,.36,1)}
+.modal-overlay.open .modal-box{transform:scale(1)}
+.modal-title{font-family:'Outfit',sans-serif;font-size:1.25rem;font-weight:800;color:var(--text-1);margin-bottom:1rem}
+.modal-body{font-size:.81rem;color:var(--text-2);line-height:1.75;margin-bottom:.8rem}
+.modal-body strong{color:var(--violet-hi)}
+.modal-close{width:100%;padding:.75rem;border-radius:var(--rpill);background:linear-gradient(135deg,var(--violet),#4f46e5);color:#fff;font-weight:700;font-size:.86rem;border:none;cursor:pointer;font-family:'DM Sans',sans-serif;margin-top:.55rem;transition:opacity .2s}
+.modal-close:hover{opacity:.85}
+
+/* ══ ANIMATIONS ══ */
+/* Scroll reveal variants */
+.reveal{opacity:0;transform:translateY(36px) scale(0.98);transition:opacity .7s cubic-bezier(.22,1,.36,1),transform .7s cubic-bezier(.22,1,.36,1)}
+.reveal.vis{opacity:1;transform:none}
+.reveal-left{opacity:0;transform:translateX(-40px);transition:opacity .65s cubic-bezier(.22,1,.36,1),transform .65s cubic-bezier(.22,1,.36,1)}
+.reveal-left.vis{opacity:1;transform:none}
+.reveal-right{opacity:0;transform:translateX(40px);transition:opacity .65s cubic-bezier(.22,1,.36,1),transform .65s cubic-bezier(.22,1,.36,1)}
+.reveal-right.vis{opacity:1;transform:none}
+.reveal-scale{opacity:0;transform:scale(0.90);transition:opacity .65s cubic-bezier(.22,1,.36,1),transform .65s cubic-bezier(.22,1,.36,1)}
+.reveal-scale.vis{opacity:1;transform:none}
+.d1{transition-delay:.07s}.d2{transition-delay:.14s}.d3{transition-delay:.21s}
+.d4{transition-delay:.28s}.d5{transition-delay:.35s}.d6{transition-delay:.42s}
+.d7{transition-delay:.49s}.d8{transition-delay:.56s}
+
+/* Scan line animation on cards */
+@keyframes scanLine{0%{transform:translateY(-100%)}100%{transform:translateY(400%)}}
+.glass.hiw-card::after,.glass.matrix-card::after,.glass.test-card::after{
+  content:'';position:absolute;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(167,139,250,0.15),transparent);
+  animation:scanLine 4s ease-in-out infinite;pointer-events:none;
+}
+.glass.hiw-card,.glass.matrix-card,.glass.test-card{position:relative;overflow:hidden}
+
+/* Number counter animation helper */
+@keyframes countUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.stat-card-value,.range-card-value,.sgpa-number{animation:countUp .5s ease both}
+
+/* Underline hover for section eyebrows */
+.section-eyebrow{position:relative;display:inline-block}
+
+/* ══ RESPONSIVE ══ */
+@media(max-width:900px){
+  .hiw-grid{grid-template-columns:1fr 1fr}
+  .testimonials-grid{grid-template-columns:1fr 1fr}
+  .matrix-grid{grid-template-columns:repeat(4,1fr)}
+}
+@media(max-width:680px){
+  .nav{padding:.75rem 1rem}
+  .nav-links-group{display:none}
+  .hiw-section,.matrix-section,.about-section{padding-left:1rem;padding-right:1rem}
+  .hiw-section{align-items:flex-start}
+  .matrix-section{align-items:flex-start}
+  .matrix-header,.hiw-header,.about-header{text-align:left;max-width:100%}
+  .hiw-grid{grid-template-columns:1fr}
+  .testimonials-grid{grid-template-columns:1fr}
+  .matrix-grid{grid-template-columns:repeat(2,1fr)}
+  .about-section{align-items:flex-start}
+  .about-card{flex-direction:column;text-align:center;padding:1.75rem 1.25rem}
+  .about-avatar{margin:0 auto}
+  .skills-row{justify-content:center}
+  .footer{flex-direction:column;text-align:center}
+  .cycle-grid{grid-template-columns:1fr}
+  .calc-section,.results-section{padding-left:.85rem;padding-right:.85rem}
+  .calc-header,.calc-footer,.subject-row{padding-left:1rem;padding-right:1rem}
+}
+@media(max-width:480px){
+  .hero{padding:8rem 1rem 4rem}
+  .hero-title{font-size:clamp(2rem,8vw,3rem)}
+  .matrix-grid{grid-template-columns:repeat(2,1fr)}
+  .stats-strip{grid-template-columns:repeat(2,1fr)}
+  .sgpa-hero{grid-template-columns:1fr}
+  .charts-section{grid-template-columns:1fr}
+}
+.mt-6{margin-top:1.5rem}.mt-8{margin-top:2rem}
+</style>
+</head>
+<body>
+
+<!-- ══ AMBIENT ══ -->
+<div class="ambient">
+  <div class="ambient-orb orb-1"></div>
+  <div class="ambient-orb orb-2"></div>
+  <div class="ambient-orb orb-3"></div>
+</div>
+<div class="topo"></div>
+<div class="grain"></div>
+
+<!-- ══ MODAL ══ -->
+<div class="modal-overlay" id="modal">
+  <div class="modal-box">
+    <p class="modal-title">Terms &amp; Guidelines</p>
+    <p class="modal-body"><strong>Disclaimer:</strong> This calculator estimates your pointer entirely based on the data you provide. The official result may differ due to grace marks, moderation, or university-side rounding.</p>
+    <p class="modal-body">Use the <strong>Conservative → Optimistic</strong> range to bracket your realistic outcome.</p>
+    <button class="modal-close" onclick="closeModal()">I Understand</button>
+  </div>
+</div>
+
+<!-- ══ NAV ══ -->
+<nav class="nav">
+  <div class="nav-logo" onclick="scrollTop()">
+    <div class="nav-logo-dot"></div>
+    TCET <span style="color:var(--text-3);font-weight:400">SGPA Calculator</span>
+  </div>
+  <div class="nav-right">
+    <div class="nav-links-group" style="display:flex;align-items:center;gap:1.75rem;">
+      <span class="nav-link" onclick="openModal()">Terms</span>
+      <a href="#how-it-works" class="nav-link">How it Works</a>
+      <a href="#about" class="nav-link">About</a>
+    </div>
+    <!-- Theme toggle -->
+    <button class="theme-toggle" id="themeToggle" title="Toggle light/dark"></button>
+    <button class="nav-btn" onclick="openModal()">Disclaimer</button>
+  </div>
+</nav>
+
+<!-- ══ HERO ══ -->
+<section class="hero" style="position:relative;z-index:3;">
+  <div class="hero-eyebrow reveal">
+    <div class="hero-eyebrow-dot"></div>
+    FE/FT Academic Tracker · CBCGS-HME 2023
+  </div>
+  <h1 class="hero-title reveal d1">
+    <span style="display:block;">Predict Your Pointer.</span>
+    <span class="gradient-text" style="display:block;">Shape Your Future.</span>
+  </h1>
+  <p class="hero-sub reveal d2">Unlock institutional-grade analytics for your SGPA. Powered by the exact algorithmic structure of TCET's autonomous curriculum — not estimations.</p>
+  <div class="hero-actions reveal d3">
+    <button class="btn-primary" onclick="document.querySelector('.cycle-grid').scrollIntoView({behavior:'smooth'})">
+      <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+      Get Started
+    </button>
+    <button class="btn-ghost" onclick="document.getElementById('how-it-works').scrollIntoView({behavior:'smooth'})">
+      <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+      How it Works
+    </button>
+  </div>
+
+  <!-- Cycle selector -->
+  <div style="width:100%;display:flex;justify-content:center;">
+    <div class="cycle-grid reveal d4">
+      <div class="cycle-card" onclick="startPredictor('phy')">
+        <span class="cycle-badge badge-phy">Physics Cycle</span>
+        <div class="cycle-title">Slot 1 — Physics</div>
+        <div class="cycle-desc">COMPS · CIVIL · AI&amp;DS · CSE(IoT) · CSE(CS)</div>
+        <button class="cycle-btn cycle-btn-phy" onclick="event.stopPropagation();startPredictor('phy')">
+          Begin
+          <svg width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+      <div class="cycle-card" onclick="startPredictor('chem')">
+        <span class="cycle-badge badge-chem">Chemistry Cycle</span>
+        <div class="cycle-title">Slot 2 — Chemistry</div>
+        <div class="cycle-desc">IT · M&amp;ME · AI&amp;ML · E&amp;TC · E&amp;CS · MECH</div>
+        <button class="cycle-btn cycle-btn-chem" onclick="event.stopPropagation();startPredictor('chem')">
+          Begin
+          <svg width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ CALCULATOR SECTION ══ -->
+<div class="calc-section glass glass-hi" id="calcSection">
+  <div class="calc-header">
+    <div>
+      <div class="calc-title" id="calcTitle">Academic Dashboard</div>
+      <div class="calc-subtitle">Enter your marks below. Press <kbd style="background:rgba(255,255,255,0.06);border:1px solid var(--border);border-radius:4px;padding:0.08rem 0.38rem;font-size:0.64rem;color:var(--text-2)">Enter</kbd> to advance fields. Blank = 0.</div>
+    </div>
+    <button class="calc-close" onclick="closeCalc()">Close ✕</button>
+  </div>
+  <div class="subjects-wrap" id="subjectsContainer"></div>
+  <div class="calc-footer">
+    <div class="calc-hint">Tip: Press <kbd>Enter</kbd> to jump between fields. Last field triggers analysis.</div>
+    <button class="btn-ghost" onclick="closeCalc()">Discard</button>
+    <button class="btn-primary" onclick="calculateSGPA()">
+      <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+      Generate Analysis
+    </button>
+  </div>
+</div>
+
+<!-- ══ RESULTS SECTION ══ -->
+<div class="results-section" id="resultsSection" style="margin-top:2rem;">
+
+  <!-- SGPA Hero row -->
+  <div class="sgpa-hero">
+    <div class="sgpa-main reveal">
+      <div class="sgpa-label"><div class="sgpa-pulse"></div> Projected SGPA</div>
+      <div class="sgpa-number" id="finalSGPA">—</div>
+      <div class="sgpa-remark" id="remarkBadge"></div>
+    </div>
+    <div class="ranges-col">
+      <div class="range-card reveal d1 glass">
+        <div class="range-card-label">Conservative Range</div>
+        <div class="range-card-value" id="sgpaLow">—</div>
+        <div class="range-card-tag tag-strict">Strict evaluation assumed</div>
+      </div>
+      <div class="range-card reveal d2 glass">
+        <div class="range-card-label">Optimistic Range</div>
+        <div class="range-card-value" id="sgpaHigh">—</div>
+        <div class="range-card-tag tag-lenient">Lenient evaluation assumed</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats strip — 4 equal columns -->
+  <div class="stats-strip reveal">
+    <div class="stat-card glass">
+      <div class="stat-card-label">Credits Earned</div>
+      <div class="stat-card-value" id="statCredits">—</div>
+      <div class="stat-card-sub" id="statMaxCredits">of — total</div>
+    </div>
+    <div class="stat-card glass">
+      <div class="stat-card-label">% (Low Formula)</div>
+      <div class="stat-card-value" id="statPctLow">—</div>
+      <div class="stat-card-sub">7.1 × SGPA + 12</div>
+    </div>
+    <div class="stat-card glass">
+      <div class="stat-card-label">% (High Formula)</div>
+      <div class="stat-card-value" id="statPctHigh">—</div>
+      <div class="stat-card-sub">7.4 × SGPA + 12</div>
+    </div>
+    <div class="stat-card glass">
+      <div class="stat-card-label">Classification</div>
+      <div class="stat-card-value" id="statClass" style="font-size:1.05rem;">—</div>
+      <div class="stat-card-sub" id="statClassRange">SGPI range</div>
+    </div>
+  </div>
+
+  <!-- CGPA Calculator -->
+  <div class="cgpa-section glass reveal">
+    <p class="section-eyebrow">First Year CGPA</p>
+    <p class="section-title" style="font-size:1.3rem;margin-bottom:1.35rem;">Overall Performance Calculator</p>
+    <div class="cgpa-grid">
+      <div class="cgpa-input-wrap">
+        <label class="cgpa-label">Semester I SGPI</label>
+        <input class="cgpa-input" id="sem1Input" type="number" min="0" max="10" step="0.01" placeholder="e.g. 8.73" oninput="updateCGPA()" />
+      </div>
+      <div class="cgpa-input-wrap">
+        <label class="cgpa-label">Semester II SGPI</label>
+        <input class="cgpa-input" id="sem2Input" type="number" min="0" max="10" step="0.01" placeholder="e.g. 7.50" oninput="updateCGPA()" />
+      </div>
+      <div class="cgpa-result">
+        <div class="cgpa-result-label">First Year CGPA</div>
+        <div class="cgpa-result-value gradient-text" id="cgpaDisplay">—</div>
+        <div class="cgpa-pct" id="cgpaPct"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="charts-section reveal">
+    <div class="chart-card glass">
+      <div class="chart-card-title">Theory vs Practical</div>
+      <div class="chart-card-sub">Grouped comparison across all scored subjects</div>
+      <div class="chart-wrap"><canvas id="barChart"></canvas></div>
+    </div>
+    <div class="chart-card glass">
+      <div class="chart-card-title">Grade Distribution</div>
+      <div class="chart-card-sub">Credit-weighted grade point share</div>
+      <div class="chart-wrap-pie"><canvas id="pieChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Subject table -->
+  <div class="analysis-card glass reveal">
+    <p class="section-eyebrow">Subject Intelligence</p>
+    <p class="section-title" style="font-size:1.3rem;">Component-level Breakdown</p>
+    <div style="overflow-x:auto;">
+      <table class="analysis-table" id="analysisTable">
+        <thead>
+          <tr>
+            <th>Subject</th>
+            <th>Theory %</th>
+            <th>Theory Grade</th>
+            <th>TW/Pr %</th>
+            <th>TW/Pr Grade</th>
+            <th>Credits</th>
+            <th>Grade Points</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="analysisBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Remarks -->
+  <div class="glass reveal" style="padding:1.75rem;border-radius:var(--radius-card);margin-bottom:1.25rem;">
+    <p class="section-eyebrow">Academic Insights</p>
+    <div class="remarks-box" id="remarksBox"></div>
+  </div>
+
+</div>
+
+<!-- ══ HOW IT WORKS ══ -->
+<section class="hiw-section" id="how-it-works">
+  <div class="hiw-header">
+    <p class="section-eyebrow reveal">Engine Mechanics</p>
+    <h2 class="section-title reveal d1">How Our Engine Works</h2>
+    <p class="section-sub reveal d2">The calculator doesn't guess. It replicates the exact algorithmic structure used by the university to produce your official grade card.</p>
+  </div>
+  <div class="hiw-grid">
+    <div class="glass hiw-card reveal d1">
+      <div class="hiw-num">01</div>
+      <div class="hiw-title">Smart Internal Logic</div>
+      <div class="hiw-desc">IA = <strong style="color:var(--text-1)">best(ISE1, ISE2)</strong> + ISE3. The engine picks the higher of your two internal tests automatically, matching the university's official formula precisely.</div>
+    </div>
+    <div class="glass hiw-card reveal d2">
+      <div class="hiw-num">02</div>
+      <div class="hiw-title">Credit Weightage</div>
+      <div class="hiw-desc">Every subject carries different credit weight. Theory-heavy subjects like Maths (4 credits) contribute far more than Workshop (1 credit). The engine handles all weights silently.</div>
+    </div>
+    <div class="glass hiw-card reveal d3">
+      <div class="hiw-num">03</div>
+      <div class="hiw-title">Scale Conversion</div>
+      <div class="hiw-desc">Raw marks → percentage → grade letter → grade point. Each step replicates the official CBCGS-HME 2023 schema to give you the most accurate SGPA projection possible.</div>
+    </div>
+  </div>
+</section>
+
+<hr class="section-divider" />
+
+<!-- ══ GRADING MATRIX ══ -->
+<section class="matrix-section">
+  <div class="matrix-header">
+    <p class="section-eyebrow reveal">Official Schema</p>
+    <h2 class="section-title reveal d1">Grading Matrix</h2>
+    <p class="section-sub reveal d2">The exact thresholds used to convert your percentage into a letter grade and grade point.</p>
+  </div>
+  <!-- Row 1: O A B C -->
+  <!-- Row 2: D E P F -->
+  <div class="matrix-grid">
+    <div class="glass matrix-card reveal d1" style="border-top:2.5px solid #34d399;">
+      <div class="matrix-grade">O</div>
+      <div class="matrix-gp" style="color:#34d399;">10 pts</div>
+      <div class="matrix-range">≥ 80%</div>
+    </div>
+    <div class="glass matrix-card reveal d2" style="border-top:2.5px solid #818cf8;">
+      <div class="matrix-grade">A</div>
+      <div class="matrix-gp" style="color:#818cf8;">9 pts</div>
+      <div class="matrix-range">75–79.99%</div>
+    </div>
+    <div class="glass matrix-card reveal d3" style="border-top:2.5px solid #a78bfa;">
+      <div class="matrix-grade">B</div>
+      <div class="matrix-gp" style="color:#a78bfa;">8 pts</div>
+      <div class="matrix-range">70–74.99%</div>
+    </div>
+    <div class="glass matrix-card reveal d4" style="border-top:2.5px solid #fbbf24;">
+      <div class="matrix-grade">C</div>
+      <div class="matrix-gp" style="color:#fbbf24;">7 pts</div>
+      <div class="matrix-range">60–69.99%</div>
+    </div>
+    <div class="glass matrix-card reveal d5" style="border-top:2.5px solid #fb923c;">
+      <div class="matrix-grade">D</div>
+      <div class="matrix-gp" style="color:#fb923c;">6 pts</div>
+      <div class="matrix-range">50–59.99%</div>
+    </div>
+    <div class="glass matrix-card reveal d6" style="border-top:2.5px solid #f87171;">
+      <div class="matrix-grade">E</div>
+      <div class="matrix-gp" style="color:#f87171;">5 pts</div>
+      <div class="matrix-range">45–49.99%</div>
+    </div>
+    <div class="glass matrix-card reveal d7" style="border-top:2.5px solid #fb7185;">
+      <div class="matrix-grade">P</div>
+      <div class="matrix-gp" style="color:#fb7185;">4 pts</div>
+      <div class="matrix-range">40–44.99%</div>
+    </div>
+    <div class="glass matrix-card reveal d8" style="border-top:2.5px solid #6b7280;">
+      <div class="matrix-grade">F</div>
+      <div class="matrix-gp" style="color:#6b7280;">0 pts</div>
+      <div class="matrix-range">Below 40%</div>
+    </div>
+  </div>
+</section>
+
+<hr class="section-divider" />
+
+<!-- ══ TESTIMONIALS ══ -->
+<section class="testimonials">
+  <p class="section-eyebrow reveal">Student Voices</p>
+  <h2 class="section-title reveal d1">Trusted by Students</h2>
+  <div class="testimonials-grid">
+    <div class="glass test-card reveal d1">
+      <div class="test-stars">★★★★★</div>
+      <div class="test-body">"The conservative estimate feature is a lifesaver. Kept my expectations grounded before the official result PDF dropped. Way cleaner than Excel."</div>
+      <div class="test-author">
+        <div class="test-avatar" style="background:rgba(99,102,241,0.18);color:#818cf8;">OS</div>
+        <div><div class="test-name">Om Singh</div><div class="test-role">FE · IT</div></div>
+      </div>
+    </div>
+    <div class="glass test-card reveal d2">
+      <div class="test-stars">★★★★★</div>
+      <div class="test-body">"Finally a calculator that understands the ISE 1/2 best-of rule and calculates workshop credits accurately without messing up."</div>
+      <div class="test-author">
+        <div class="test-avatar" style="background:rgba(167,139,250,0.18);color:var(--lavender);">AR</div>
+        <div><div class="test-name">Aryan R</div><div class="test-role">FE · AI&ML</div></div>
+      </div>
+    </div>
+    <div class="glass test-card reveal d3">
+      <div class="test-stars">★★★★★</div>
+      <div class="test-body">"The UI is absolutely beautiful. Entering marks is fast and the math is spot-on with the official gazette. Best tool for TCET students."</div>
+      <div class="test-author">
+        <div class="test-avatar" style="background:rgba(52,211,153,0.14);color:#34d399;">DM</div>
+        <div><div class="test-name">Devansh Maurya</div><div class="test-role">FE · CSE(CS)</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="section-divider" />
+
+<!-- ══ ABOUT ══ -->
+<section class="about-section" id="about">
+  <div class="about-header">
+    <p class="section-eyebrow reveal">Developer</p>
+    <h2 class="section-title reveal d1">Behind the Build</h2>
+  </div>
+  <div class="about-card glass glass-hi reveal">
+    <div class="about-avatar">RS</div>
+    <div>
+      <div class="about-role">Developer / Creator</div>
+      <div class="about-name">Rishabh Singh</div>
+      <div class="about-sub">First-Year IT Engineering Student · Mumbai</div>
+      <div class="about-bio">I built this platform because existing calculators didn't map accurately to our autonomous curriculum. Beyond web development, I spend my time mastering Data Structures &amp; Algorithms, C++, and Java — actively working towards a role at a top-tier product-based company.</div>
+      <div class="skills-row">
+        <span class="skill-tag">DSA</span>
+        <span class="skill-tag">C++ / Java</span>
+        <span class="skill-tag">IT Engineering</span>
+        <span class="skill-tag">Web Dev</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ FOOTER ══ -->
+<footer class="footer">
+  <div class="footer-logo">
+    <div class="nav-logo-dot"></div>
+    TCET<span style="color:var(--text-3);font-weight:400"> SGPA Calculator</span>
+  </div>
+  <div class="footer-note">Not officially affiliated with the university. Built with precision.</div>
+</footer>
+
+<!-- ══════════════════════════════════════
+     JAVASCRIPT ENGINE
+══════════════════════════════════════ -->
+<script>
+'use strict';
+
+// ── THEME TOGGLE ─────────────────────────────────────────────────────────────
+const themeToggle = document.getElementById('themeToggle');
+themeToggle.addEventListener('click', () => {
+  const current = document.documentElement.getAttribute('data-theme');
+  const next = current === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  // Update chart colors on theme change
+  if (barChartInst || pieChartInst) renderCharts(lastSubjectData);
+});
+
+// ── DATA SCHEMA ──────────────────────────────────────────────────────────────
+const CYCLES = {
+  phy: [
+    { id:'p1', name:'Physics', code:'BSC1101', credits:{th:3,tw:1}, max:{ese:60,ise:20,tw:25,pr:25}, hasTheory:true, hasPractical:true, nonCredit:false },
+    { id:'p2', name:'Mathematics-I', code:'BSC1102', credits:{th:4,tw:1}, max:{ese:60,ise:20,tw:25,pr:0}, hasTheory:true, hasPractical:true, nonCredit:false, note:'Shared subject across both cycles' },
+    { id:'p3', name:'Basic Electrical Engineering', code:'ESC1101', credits:{th:3,tw:1}, max:{ese:60,ise:20,tw:25,pr:25}, hasTheory:true, hasPractical:true, nonCredit:false },
+    { id:'p4', name:'Engineering Graphics & Design', code:'ESC1102', credits:{th:2,tw:2}, max:{ese:60,ise:20,tw:25,pr:25}, hasTheory:true, hasPractical:true, nonCredit:false },
+    { id:'p5', name:'Workshop & Mfg Practices-I', code:'ESC1103', credits:{th:0,tw:1}, max:{ese:0,ise:0,tw:25,pr:0}, hasTheory:false, hasPractical:true, nonCredit:false },
+    { id:'p6', name:'English for General & Professional Comm.', code:'HSMC1101', credits:{th:2,tw:1}, max:{ese:60,ise:20,tw:25,pr:0}, hasTheory:true, hasPractical:true, nonCredit:false },
+    { id:'p7', name:'Attitude & Aptitude Dev. I / NCC', code:'MC1101', credits:{th:0,tw:0}, max:{ese:0,ise:0,tw:25,pr:0}, hasTheory:false, hasPractical:false, nonCredit:true, note:'Non-credit mandatory. Not included in SGPA.' }
+  ],
+  chem: [
+    { id:'c1', name:'Chemistry', code:'BSC1201', credits:{th:3,tw:1}, max:{ese:60,ise:20,tw:25,pr:25}, hasTheory:true, hasPractical:true, nonCredit:false },
+    { id:'c2', name:'Mathematics-I', code:'BSC1202', credits:{th:4,tw:1}, max:{ese:60,ise:20,tw:25,pr:0}, hasTheory:true, hasPractical:true, nonCredit:false, note:'Shared subject across both cycles' },
+    { id:'c3', name:'Prog. for Problem Solving', code:'ESC1201', credits:{th:3,tw:1}, max:{ese:60,ise:20,tw:25,pr:25}, hasTheory:true, hasPractical:true, nonCredit:false },
+    { id:'c4', name:'Engineering Mechanics', code:'ESC1202', credits:{th:3,tw:1}, max:{ese:60,ise:20,tw:25,pr:25}, hasTheory:true, hasPractical:true, nonCredit:false },
+    { id:'c5', name:'Workshop & Mfg Practices-I', code:'ESC1203', credits:{th:0,tw:1}, max:{ese:0,ise:0,tw:25,pr:0}, hasTheory:false, hasPractical:true, nonCredit:false },
+    { id:'c6', name:'Intro. to Indian Knowledge System', code:'HSMC1201', credits:{th:2,tw:1}, max:{ese:60,ise:20,tw:25,pr:0}, hasTheory:true, hasPractical:true, nonCredit:false },
+    { id:'c7', name:'Professional Skills I (OOP)', code:'HME-PS1201', credits:{th:0,tw:1}, max:{ese:0,ise:0,tw:22,pr:18}, hasTheory:false, hasPractical:true, nonCredit:false, note:'Two components: Theory work (max 22) + TW (max 18)' }
+  ]
+};
+
+// ── STATE ────────────────────────────────────────────────────────────────────
+let currentCycle = 'chem';
+let focusOrder = [];
+let barChartInst = null;
+let pieChartInst = null;
+let lastSubjectData = [];
+
+// ── HELPERS ──────────────────────────────────────────────────────────────────
+function clamp(v,min,max){ return Math.min(Math.max(v||0,min),max); }
+function getGP(pct){ if(pct>=80)return 10;if(pct>=75)return 9;if(pct>=70)return 8;if(pct>=60)return 7;if(pct>=50)return 6;if(pct>=45)return 5;if(pct>=40)return 4;return 0; }
+function getGrade(pct){ if(pct>=80)return'O';if(pct>=75)return'A';if(pct>=70)return'B';if(pct>=60)return'C';if(pct>=50)return'D';if(pct>=45)return'E';if(pct>=40)return'P';return'F'; }
+function pctConvert(sgpa){ return sgpa>=7?(7.4*sgpa+12):(7.1*sgpa+12); }
+function getClassification(sgpa){ if(sgpa>=7.84)return{label:'Distinction',range:'≥ 7.84',color:'#34d399'};if(sgpa>=6.76)return{label:'First Class',range:'6.76–7.83',color:'#818cf8'};if(sgpa>=5.36)return{label:'Second Class',range:'5.36–6.75',color:'#fbbf24'};if(sgpa>=1.00)return{label:'Pass Class',range:'< 5.36',color:'#fb923c'};return{label:'Enter Marks',range:'—',color:'var(--text-3)'}; }
+function getRemarks(sgpa){ if(sgpa>=7.84)return`<span style="color:#34d399;font-weight:700;">Distinction — Outstanding Performance.</span> You're among the highest academic achievers. This level of consistency is what top-tier product companies look for in campus recruitment. Aim to maintain or exceed this CGPA across all semesters.`;if(sgpa>=6.76)return`<span style="color:#818cf8;font-weight:700;">First Class — Great Work.</span> You've demonstrated strong academic competence. Identify 1–2 subjects where you lost the most marks and target those specifically next semester to push into Distinction territory.`;if(sgpa>=5.36)return`<span style="color:#fbbf24;font-weight:700;">Second Class — Solid Foundation.</span> You've passed with a decent margin. Focus on your weakest subjects and leverage internal assessments — ISE marks can be the difference between Second Class and First Class.`;if(sgpa>=1.00)return`<span style="color:#fb923c;font-weight:700;">Pass Class — You've Cleared the Semester.</span> The key now is identifying where marks were lost and building a targeted revision plan. Small, consistent improvements each semester compound significantly.`;return`Enter your marks above and press <strong>Generate Analysis</strong> to see your personalised academic insights.`; }
+
+// ── MODAL ────────────────────────────────────────────────────────────────────
+function openModal(){ document.getElementById('modal').classList.add('open'); }
+function closeModal(){ document.getElementById('modal').classList.remove('open'); }
+function scrollTop(){ window.scrollTo({top:0,behavior:'smooth'}); }
+
+// ── RENDER SUBJECTS ───────────────────────────────────────────────────────────
+function renderSubjects() {
+  const container = document.getElementById('subjectsContainer');
+  container.innerHTML = ''; focusOrder = [];
+  const subjects = CYCLES[currentCycle];
+  subjects.forEach((sub, idx) => {
+    const row = document.createElement('div');
+    row.className = 'subject-row';
+    const crHtml = `
+      ${sub.credits.th>0?`<span class="credit-pill pill-th">TH: ${sub.credits.th} cr</span>`:''}
+      ${sub.credits.tw>0?`<span class="credit-pill pill-pr">PR: ${sub.credits.tw} cr</span>`:''}
+      ${sub.nonCredit?`<span class="credit-pill pill-nc">Non-Credit</span>`:''}
+      ${sub.note?`<span class="credit-pill pill-nc" title="${sub.note}">ℹ</span>`:''}
+    `;
+    let theoryHtml = '';
+    if (sub.hasTheory && sub.max.ese > 0) {
+      theoryHtml = `
+        <div class="theory-block">
+          <span class="section-label section-label-th">Theory</span>
+          ${makeInput(sub.id+'-ese',sub.max.ese,'ESE',false,'max:'+sub.max.ese)}
+          ${makeInput(sub.id+'-ise1',sub.max.ise,'ISE 1',false)}
+          ${makeInput(sub.id+'-ise2',sub.max.ise,'ISE 2',false)}
+          ${makeInput(sub.id+'-ise3',sub.max.ise,'ISE 3',true,'Default: 16')}
+        </div>`;
+    }
+    let practicalHtml = '';
+    if (sub.hasPractical) {
+      const twMax = sub.max.tw||0, prMax = sub.max.pr||0;
+      practicalHtml = `
+        <div class="practical-block">
+          <span class="section-label section-label-pr">Practical / TW</span>
+          ${twMax>0?makeInput(sub.id+'-tw',twMax,`TW (max ${twMax})`,false):''}
+          ${prMax>0?makeInput(sub.id+'-pr',prMax,`PR (max ${prMax})`,false):''}
+        </div>`;
+    }
+    if (sub.nonCredit) {
+      row.innerHTML = `
+        <div class="subject-meta">
+          <div class="subject-name">${sub.name}</div>
+          <div class="subject-code">${sub.code}</div>
+          <div class="subject-credits">${crHtml}</div>
+        </div>
+        <div style="font-size:0.76rem;color:var(--text-3);padding:0.4rem 0;font-style:italic;">${sub.note||'Non-credit subject — not included in SGPA calculation.'}</div>`;
+    } else {
+      row.innerHTML = `
+        <div class="subject-meta">
+          <div class="subject-name">${sub.name}</div>
+          <div class="subject-code">${sub.code}</div>
+          <div class="subject-credits">${crHtml}</div>
+        </div>
+        <div class="inputs-grid">${theoryHtml}${practicalHtml}</div>`;
+    }
+    container.appendChild(row);
+  });
+  focusOrder.forEach((id,i) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (i < focusOrder.length-1) {
+          const next = document.getElementById(focusOrder[i+1]);
+          if (next) { next.focus(); next.select(); }
+        } else { calculateSGPA(); }
+      }
+    });
+  });
+}
+
+function makeInput(id,maxVal,label,isSpecial,placeholder) {
+  if (!maxVal||maxVal===0) return '';
+  focusOrder.push(id);
+  const ph = placeholder||String(maxVal);
+  return `
+    <div class="input-group">
+      <label class="input-label ${isSpecial?'highlight':''}" for="${id}">${label}</label>
+      <input class="mark-input ${isSpecial?'ise-special':''}" id="${id}" type="number" min="0" max="${maxVal}" placeholder="${ph}" autocomplete="off" oninput="enforceMax(this,${maxVal})" />
+    </div>`;
+}
+
+function enforceMax(el,max) {
+  const v=parseFloat(el.value);
+  if(!isNaN(v)&&v>max) el.value=max;
+  if(!isNaN(v)&&v<0) el.value=0;
+}
+
+// ── START PREDICTOR ───────────────────────────────────────────────────────────
+function startPredictor(cycle) {
+  currentCycle = cycle;
+  document.getElementById('calcTitle').textContent = cycle==='chem'
+    ? 'Chemistry Cycle · Sem I Dashboard'
+    : 'Physics Cycle · Sem I Dashboard';
+  renderSubjects();
+  const sec = document.getElementById('calcSection');
+  sec.classList.add('open');
+  sec.style.marginTop = '2rem';
+  setTimeout(() => {
+    sec.scrollIntoView({ behavior:'smooth', block:'start' });
+    document.querySelectorAll('.subject-row').forEach((r,i) => {
+      r.style.opacity = '0'; r.style.transform = 'translateY(16px)';
+      r.style.transition = 'opacity 0.38s ease, transform 0.38s ease';
+      r.style.transitionDelay = (i*0.055)+'s';
+      requestAnimationFrame(() => { r.style.opacity='1'; r.style.transform='none'; });
+    });
+  }, 100);
+}
+
+function closeCalc() {
+  document.getElementById('calcSection').classList.remove('open');
+  document.getElementById('resultsSection').classList.remove('open');
+}
+
+// ── CALCULATE ─────────────────────────────────────────────────────────────────
+function getVal(id,def) {
+  const el=document.getElementById(id);
+  if(!el) return def!==undefined?def:0;
+  const v=parseFloat(el.value);
+  return isNaN(v)?(def!==undefined?def:0):v;
+}
+
+function computeForMultiplier(mult) {
+  let totalPoints=0, totalCredits=0;
+  const subjectData=[];
+  CYCLES[currentCycle].forEach(sub => {
+    if(sub.nonCredit){ subjectData.push(null); return; }
+    let thPct=null, prPct=null;
+    if(sub.hasTheory && sub.max.ese>0) {
+      const ese=clamp(getVal(sub.id+'-ese'),0,sub.max.ese);
+      const ise1=clamp(getVal(sub.id+'-ise1'),0,sub.max.ise);
+      const ise2=clamp(getVal(sub.id+'-ise2'),0,sub.max.ise);
+      const ise3=clamp(getVal(sub.id+'-ise3',16),0,sub.max.ise);
+      const bestIA=Math.max(ise1,ise2);
+      const rawTotal=(ese+bestIA+ise3)*mult;
+      thPct=Math.min(Math.max(rawTotal,0),100);
+    }
+    if(sub.hasPractical) {
+      const twMax=sub.max.tw||0, prMax=sub.max.pr||0, fullMax=twMax+prMax;
+      if(fullMax>0) {
+        const tw=twMax>0?clamp(getVal(sub.id+'-tw'),0,twMax):0;
+        const pr=prMax>0?clamp(getVal(sub.id+'-pr'),0,prMax):0;
+        prPct=((tw+pr)/fullMax)*100;
+      }
+    }
+    if(sub.credits.th>0 && thPct!==null){ totalPoints+=getGP(thPct)*sub.credits.th; totalCredits+=sub.credits.th; }
+    if(sub.credits.tw>0 && prPct!==null){ totalPoints+=getGP(prPct)*sub.credits.tw; totalCredits+=sub.credits.tw; }
+    subjectData.push({sub,thPct,prPct});
+  });
+  const sgpa=totalCredits>0?totalPoints/totalCredits:0;
+  return {sgpa,totalCredits,subjectData};
+}
+
+function calculateSGPA() {
+  const {sgpa,totalCredits,subjectData}=computeForMultiplier(1.0);
+  const {sgpa:sgpaLow}=computeForMultiplier(0.9);
+  const {sgpa:sgpaHigh}=computeForMultiplier(1.05);
+  const sem1El=document.getElementById('sem1Input');
+  if(sem1El&&!sem1El.value){ sem1El.value=sgpa.toFixed(2); updateCGPA(); }
+  lastSubjectData=subjectData;
+  renderResults(sgpa,sgpaLow,sgpaHigh,totalCredits,subjectData);
+}
+
+function renderResults(sgpa,lo,hi,credits,subjectData) {
+  const sec=document.getElementById('resultsSection');
+  sec.classList.add('open'); sec.style.display='block';
+  document.getElementById('finalSGPA').textContent=sgpa.toFixed(2);
+  document.getElementById('sgpaLow').textContent=lo.toFixed(2);
+  document.getElementById('sgpaHigh').textContent=hi.toFixed(2);
+  const cls=getClassification(sgpa);
+  document.getElementById('remarkBadge').innerHTML=`<span class="remark-badge" style="background:${cls.color}20;color:${cls.color};border:1px solid ${cls.color}40;">${cls.label}</span>`;
+  const maxCr=CYCLES[currentCycle].reduce((a,s)=>a+(s.nonCredit?0:s.credits.th+s.credits.tw),0);
+  document.getElementById('statCredits').textContent=credits;
+  document.getElementById('statMaxCredits').textContent=`of ${maxCr} total`;
+  document.getElementById('statPctLow').textContent=(7.1*sgpa+12).toFixed(2)+'%';
+  document.getElementById('statPctHigh').textContent=(7.4*sgpa+12).toFixed(2)+'%';
+  document.getElementById('statClass').textContent=cls.label;
+  document.getElementById('statClass').style.color=cls.color;
+  document.getElementById('statClassRange').textContent=cls.range;
+  document.getElementById('remarksBox').innerHTML=getRemarks(sgpa);
+  renderAnalysisTable(subjectData);
+  renderCharts(subjectData);
+  setTimeout(() => {
+    sec.scrollIntoView({behavior:'smooth',block:'start'});
+    sec.querySelectorAll('.reveal').forEach((el,i) => {
+      el.classList.remove('vis');
+      setTimeout(()=>el.classList.add('vis'),80+i*55);
+    });
+  }, 100);
+}
+
+// ── ANALYSIS TABLE ────────────────────────────────────────────────────────────
+function renderAnalysisTable(subjectData) {
+  const tbody=document.getElementById('analysisBody');
+  tbody.innerHTML='';
+  subjectData.forEach(item => {
+    if(!item) return;
+    const{sub,thPct,prPct}=item;
+    const thGrade=thPct!==null?getGrade(thPct):'—';
+    const prGrade=prPct!==null?getGrade(prPct):'—';
+    const totalCr=sub.credits.th+sub.credits.tw;
+    const thPoints=thPct!==null?getGP(thPct)*sub.credits.th:0;
+    const prPoints=prPct!==null?getGP(prPct)*sub.credits.tw:0;
+    const totalGP=thPoints+prPoints;
+    const bestGrade=thPct!==null?thGrade:prGrade;
+    const statusColor={O:'#34d399',A:'#818cf8',B:'#a78bfa',C:'#fbbf24',D:'#fb923c',E:'#f87171',P:'#fb7185',F:'#6b7280'}[bestGrade]||'var(--text-3)';
+    const statusLabel={O:'Strong',A:'Excellent',B:'Good',C:'Average',D:'Fair',E:'Weak',P:'Borderline',F:'Fail'}[bestGrade]||'—';
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td class="subject-name-cell">${sub.name}<div style="font-size:0.66rem;color:var(--text-3);margin-top:0.1rem;">${sub.code}</div></td>
+      <td>${thPct!==null?`<div>${thPct.toFixed(1)}%</div><div class="pbar" style="width:80px;margin-top:4px;"><div class="pbar-fill pb-${thGrade}" style="width:${thPct}%"></div></div>`:'—'}</td>
+      <td>${thPct!==null?`<span class="grade-badge g-${thGrade}">${thGrade}</span>`:'—'}</td>
+      <td>${prPct!==null?`<div>${prPct.toFixed(1)}%</div><div class="pbar" style="width:80px;margin-top:4px;"><div class="pbar-fill pb-${prGrade}" style="width:${prPct}%"></div></div>`:'—'}</td>
+      <td>${prPct!==null?`<span class="grade-badge g-${prGrade}">${prGrade}</span>`:'—'}</td>
+      <td style="font-weight:700;color:var(--text-1);">${totalCr}</td>
+      <td style="font-weight:700;color:var(--lavender);">${totalGP}</td>
+      <td><span style="font-size:0.72rem;font-weight:700;color:${statusColor};background:${statusColor}18;border:1px solid ${statusColor}30;padding:0.18rem 0.55rem;border-radius:999px;">${statusLabel}</span></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+// ── CHARTS ────────────────────────────────────────────────────────────────────
+function getChartTheme() {
+  const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+  return {
+    textColor: isDark ? '#a09fc0' : '#4e4c6e',
+    gridColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.06)',
+    tooltipBg: isDark ? 'rgba(10,10,22,0.92)' : 'rgba(240,238,255,0.97)',
+    tooltipTitle: isDark ? '#f1f0ff' : '#150e2c',
+    tooltipBody: isDark ? '#a09fc0' : '#3d3563',
+    tooltipBorder: 'rgba(139,92,246,0.35)',
+    borderBg: isDark ? 'rgba(7,7,15,0.8)' : 'rgba(240,238,255,0.9)',
+  };
+}
+
+function renderCharts(subjectData) {
+  if(barChartInst){barChartInst.destroy();barChartInst=null;}
+  if(pieChartInst){pieChartInst.destroy();pieChartInst=null;}
+  const scored=subjectData.filter(d=>d&&(d.thPct!==null||d.prPct!==null));
+  const labels=scored.map(d=>{ const w=d.sub.name.split(' '); return w.length<=2?d.sub.name:w.slice(0,2).join(' ')+'…'; });
+  const thData=scored.map(d=>d.thPct!==null?parseFloat(d.thPct.toFixed(1)):null);
+  const prData=scored.map(d=>d.prPct!==null?parseFloat(d.prPct.toFixed(1)):null);
+  const t=getChartTheme();
+
+  // Vertical Bar Chart
+  const barCtx=document.getElementById('barChart').getContext('2d');
+  barChartInst=new Chart(barCtx,{
+    type:'bar',
+    data:{
+      labels,
+      datasets:[
+        { label:'Theory %', data:thData, backgroundColor:'rgba(99,102,241,0.75)', borderColor:'rgba(99,102,241,0)', borderRadius:5, borderSkipped:false, barPercentage:0.42, categoryPercentage:0.72 },
+        { label:'Practical/TW %', data:prData, backgroundColor:'rgba(167,139,250,0.72)', borderColor:'rgba(167,139,250,0)', borderRadius:5, borderSkipped:false, barPercentage:0.42, categoryPercentage:0.72 }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      interaction:{mode:'index',intersect:false},
+      plugins:{
+        legend:{ labels:{color:t.textColor,font:{family:"'DM Sans',sans-serif",size:11},boxWidth:11,boxHeight:11,borderRadius:3} },
+        tooltip:{ backgroundColor:t.tooltipBg, borderColor:t.tooltipBorder, borderWidth:1, titleColor:t.tooltipTitle, bodyColor:t.tooltipBody, padding:9,
+          callbacks:{ label:(ctx)=>{ const v=ctx.parsed.y; if(v===null)return`${ctx.dataset.label}: N/A`; return`${ctx.dataset.label}: ${v.toFixed(1)}%  [${getGrade(v)} · ${getGP(v)} GP]`; } }
+        }
+      },
+      scales:{
+        x:{ grid:{color:t.gridColor}, ticks:{color:t.textColor,font:{family:"'DM Sans',sans-serif",size:10},maxRotation:30,minRotation:15} },
+        y:{ min:0,max:100, grid:{color:t.gridColor}, ticks:{color:t.textColor,font:{family:"'DM Sans',sans-serif",size:10},callback:v=>v+'%'}, border:{dash:[3,3]} }
+      },
+      animation:{duration:800,easing:'easeOutQuart'}
+    }
+  });
+
+  // Doughnut
+  const gradeMap={};
+  subjectData.forEach(d=>{
+    if(!d)return;
+    if(d.thPct!==null&&d.sub.credits.th>0){ const g=getGrade(d.thPct); gradeMap[g]=(gradeMap[g]||0)+d.sub.credits.th; }
+    if(d.prPct!==null&&d.sub.credits.tw>0){ const g=getGrade(d.prPct); gradeMap[g]=(gradeMap[g]||0)+d.sub.credits.tw; }
+  });
+  const pieLabels=Object.keys(gradeMap);
+  const pieData=pieLabels.map(g=>gradeMap[g]);
+  const gradeColors={O:'rgba(52,211,153,0.82)',A:'rgba(99,102,241,0.82)',B:'rgba(167,139,250,0.82)',C:'rgba(251,191,36,0.78)',D:'rgba(251,146,60,0.78)',E:'rgba(248,113,113,0.78)',P:'rgba(244,63,94,0.72)',F:'rgba(100,100,100,0.55)'};
+  const pieBgColors=pieLabels.map(g=>gradeColors[g]||'rgba(100,100,100,0.5)');
+  const pieCtx=document.getElementById('pieChart').getContext('2d');
+  pieChartInst=new Chart(pieCtx,{
+    type:'doughnut',
+    data:{ labels:pieLabels.map(g=>`Grade ${g}`), datasets:[{ data:pieData, backgroundColor:pieBgColors, borderColor:t.borderBg, borderWidth:2.5, hoverBorderColor:'rgba(167,139,250,0.65)', hoverBorderWidth:2.5 }] },
+    options:{
+      responsive:true, maintainAspectRatio:false, cutout:'64%',
+      plugins:{
+        legend:{ position:'bottom', labels:{color:t.textColor,font:{family:"'DM Sans',sans-serif",size:11},boxWidth:11,boxHeight:11,padding:12,borderRadius:3} },
+        tooltip:{ backgroundColor:t.tooltipBg, borderColor:t.tooltipBorder, borderWidth:1, titleColor:t.tooltipTitle, bodyColor:t.tooltipBody, padding:9, callbacks:{label:(ctx)=>`${ctx.label}: ${ctx.parsed} credits`} }
+      },
+      animation:{duration:800,animateRotate:true}
+    }
+  });
+}
+
+// ── CGPA CALCULATOR ───────────────────────────────────────────────────────────
+function updateCGPA() {
+  const s1=parseFloat(document.getElementById('sem1Input').value);
+  const s2=parseFloat(document.getElementById('sem2Input').value);
+  if(!isNaN(s1)&&!isNaN(s2)){
+    const cgpa=(s1+s2)/2;
+    document.getElementById('cgpaDisplay').textContent=cgpa.toFixed(2);
+    document.getElementById('cgpaPct').textContent=`≈ ${pctConvert(cgpa).toFixed(2)}% equivalent`;
+  } else if(!isNaN(s1)){
+    document.getElementById('cgpaDisplay').textContent=s1.toFixed(2)+' (Sem I)';
+    document.getElementById('cgpaPct').textContent=`≈ ${pctConvert(s1).toFixed(2)}% equivalent`;
+  } else {
+    document.getElementById('cgpaDisplay').textContent='—';
+    document.getElementById('cgpaPct').textContent='';
+  }
+}
+
+// ── SCROLL REVEAL ─────────────────────────────────────────────────────────────
+const revealObserver=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{ if(e.isIntersecting) e.target.classList.add('vis'); });
+},{threshold:0.07,rootMargin:'0px 0px -40px 0px'});
+
+function initReveal(){
+  document.querySelectorAll('.reveal,.reveal-left,.reveal-right').forEach(el=>{
+    if(!el.classList.contains('vis')) revealObserver.observe(el);
+  });
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+  initReveal();
+  const resultsSection=document.getElementById('resultsSection');
+  new MutationObserver(()=>initReveal()).observe(resultsSection,{childList:true,subtree:true,attributes:true,attributeFilter:['style']});
+});
+</script>
+</body>
+</html>
